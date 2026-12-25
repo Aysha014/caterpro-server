@@ -6,6 +6,7 @@ import cors from "cors";
 import { toNodeHandler } from "better-auth/node";
 import { verifyToken } from "./middleware/verifyToken.js";
 import { authorizeRole } from "./middleware/authorizeRole.js";
+import categoryRoutes from "./routes/categoryRoutes.js";
 
 import connectDB from "./config/db.js";
 import { connectAuthDB } from "./config/mongoClient.js";
@@ -27,6 +28,9 @@ app.all("/api/auth/*splat", toNodeHandler(auth));
 
 // Parse JSON for the remaining API routes
 app.use(express.json());
+
+// Category routes
+app.use("/api/categories", categoryRoutes);
 
 // Root route
 app.get("/", (req, res) => {
