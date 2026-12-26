@@ -20,9 +20,14 @@ const app = express();
 const PORT = process.env.PORT || 8000;
 
 // CORS configuration
+const allowedOrigins = [
+  "http://localhost:3000",
+  "https://caterpro-client-beige.vercel.app",
+];
+
 app.use(
   cors({
-    origin: "http://localhost:3000",
+    origin: allowedOrigins,
     credentials: true,
   })
 );
@@ -35,8 +40,6 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // Category routes
-app.use("/api/categories", categoryRoutes);
-
 app.use("/api/categories", categoryRoutes);
 app.use("/api/packages", packageRoutes);
 app.use("/api/bookings", bookingRoutes);

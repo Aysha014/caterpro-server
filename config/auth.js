@@ -10,7 +10,10 @@ export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL,
   secret: process.env.BETTER_AUTH_SECRET,
 
-  trustedOrigins: ["http://localhost:3000"],
+  trustedOrigins: [
+  "http://localhost:3000",
+  "https://caterpro-client-beige.vercel.app",
+],
 
   database: mongodbAdapter(db, {
     client,
