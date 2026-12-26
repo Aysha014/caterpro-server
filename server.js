@@ -7,6 +7,8 @@ import { toNodeHandler } from "better-auth/node";
 import { verifyToken } from "./middleware/verifyToken.js";
 import { authorizeRole } from "./middleware/authorizeRole.js";
 import categoryRoutes from "./routes/categoryRoutes.js";
+import packageRoutes from "./routes/packageRoutes.js";
+import bookingRoutes from "./routes/bookingRoutes.js";
 
 import connectDB from "./config/db.js";
 import { connectAuthDB } from "./config/mongoClient.js";
@@ -31,6 +33,10 @@ app.use(express.json());
 
 // Category routes
 app.use("/api/categories", categoryRoutes);
+
+app.use("/api/categories", categoryRoutes);
+app.use("/api/packages", packageRoutes);
+app.use("/api/bookings", bookingRoutes);
 
 // Root route
 app.get("/", (req, res) => {

@@ -1,0 +1,333 @@
+
+import mongoose from "mongoose";
+
+import Booking from "../models/Booking.js";
+import Package from "../models/Package.js";
+
+// Customer: Create a booking
+export const createBooking = async (req, res) => {
+  try {
+    const {
+      packageId,
+      eventType,
+      eventDate,
+      eventLocation,
+      guestCount,
+      specialInstructions,
+    } = req.body;
+
+    if (
+      !packageId ||
+      !eventType?.trim() ||
+      !eventDate ||
+      !eventLocation?.trim() ||
+      guestCount === undefined
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide all required booking information",
+      });
+    }
+
+    if (!mongoose.isValidObjectId(packageId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid package ID",
+      });
+    }
+
+    const packageData = await Package.findOne({
+      _id: packageId,
+      isActive: true,
+    });
+
+    if (!packageData) {
+      return res.status(404).json({
+        success: false,
+        message: "Package not found or unavailable",
+      });
+    }
+
+    const guests = Number(guestCount);
+    const date = new Date(eventDate);
+
+    if (!Number.isInteger(guests) || guests < packageData.minGuests) {
+      return res.status(400).json({
+        success: false,
+        message: `Minimum guest count is ${packageData.minGuests}`,
+      });
+    }
+
+    if (Number.isNaN(date.getTime()) || date <= new Date()) {
+      return res.status(400).json({
+        success: false,
+        message: "Event date must be in the future",
+      });
+    }
+
+    const totalAmount = guests * packageData.pricePerPerson;
+
+    const booking = await Booking.create({
+      customer: req.user.id,
+      manager: packageData.manager,
+      package: packageData._id,
+      eventType: eventType.trim(),
+      eventDate: date,
+      eventLocation: eventLocation.trim(),
+      guestCount: guests,
+      specialInstructions: specialInstructions || "",
+      pricePerPerson: packageData.pricePerPerson,
+      totalAmount,
+      packageSnapshot: {
+        name: packageData.name,
+        image: packageData.image,
+        pricePerPerson: packageData.pricePerPerson,
+        menuItems: packageData.menuItems.map((item) => ({
+          name: item.name,
+          image: item.image,
+          description: item.description,
+          foodCategory: item.foodCategory,
+        })),
+      },
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: "Booking created successfully",
+      data: booking,
+    });
+  } catch (error) {
+    console.error("Create booking error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to create booking",
+    });
+  }
+};
+
+// Customer: Get own bookings
+export const getMyBookings = async (req, res) => {
+  try {
+    const bookings = await Booking.find({
+      customer: req.user.id,
+    })
+      .populate("package", "name image")
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      count: bookings.length,
+      data: bookings,
+    });
+  } catch (error) {
+    console.error("Get customer bookings error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve bookings",
+    });
+  }
+};
+
+// Manager: Get bookings assigned to the manager
+export const getManagerBookings = async (req, res) => {
+  try {
+    const bookings = await Booking.find({
+      manager: req.user.id,
+    })
+      .populate("package", "name image")
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      count: bookings.length,
+      data: bookings,
+    });
+  } catch (error) {
+    console.error("Get manager bookings error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve manager bookings",
+    });
+  }
+};
+
+// Admin: Get all bookings
+export const getAllBookings = async (req, res) => {
+  try {
+    const bookings = await Booking.find()
+      .populate("package", "name image")
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      count: bookings.length,
+      data: bookings,
+    });
+  } catch (error) {
+    console.error("Get all bookings error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve bookings",
+    });
+  }
+};
+
+// Customer or manager: Get a booking by ID with access control
+export const getBookingById = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid booking ID",
+      });
+    }
+
+    const booking = await Booking.findById(req.params.id)
+      .populate("package", "name image");
+
+    if (!booking) {
+      return res.status(404).json({
+        success: false,
+        message: "Booking not found",
+      });
+    }
+
+    const isCustomer = booking.customer === req.user.id;
+    const isManager = booking.manager === req.user.id;
+    const isAdmin = req.user.role === "admin";
+
+    if (!isCustomer && !isManager && !isAdmin) {
+      return res.status(403).json({
+        success: false,
+        message: "You do not have permission to view this booking",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: booking,
+    });
+  } catch (error) {
+    console.error("Get booking details error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve booking",
+    });
+  }
+};
+
+// Manager: Update booking status
+export const updateBookingStatus = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid booking ID",
+      });
+    }
+
+    const { status } = req.body;
+
+    const allowedStatuses = [
+      "Confirmed",
+      "Preparation",
+      "In Progress",
+      "Completed",
+      "Rejected",
+    ];
+
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid booking status",
+      });
+    }
+
+    const booking = await Booking.findOne({
+      _id: req.params.id,
+      manager: req.user.id,
+    });
+
+    if (!booking) {
+      return res.status(404).json({
+        success: false,
+        message: "Booking not found or you do not have permission",
+      });
+    }
+
+    if (["Cancelled", "Rejected", "Completed"].includes(booking.status)) {
+      return res.status(400).json({
+        success: false,
+        message: "This booking can no longer be updated",
+      });
+    }
+
+    booking.status = status;
+    await booking.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Booking status updated successfully",
+      data: booking,
+    });
+  } catch (error) {
+    console.error("Update booking status error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update booking status",
+    });
+  }
+};
+
+// Customer: Cancel own pending booking
+export const cancelBooking = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid booking ID",
+      });
+    }
+
+    const booking = await Booking.findOne({
+      _id: req.params.id,
+      customer: req.user.id,
+    });
+
+    if (!booking) {
+      return res.status(404).json({
+        success: false,
+        message: "Booking not found",
+      });
+    }
+
+    if (booking.status !== "Pending") {
+      return res.status(400).json({
+        success: false,
+        message: "Only pending bookings can be cancelled",
+      });
+    }
+
+    booking.status = "Cancelled";
+    await booking.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Booking cancelled successfully",
+      data: booking,
+    });
+  } catch (error) {
+    console.error("Cancel booking error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to cancel booking",
+    });
+  }
+};
