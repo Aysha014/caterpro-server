@@ -48,10 +48,20 @@ export const createBooking = async (req, res) => {
             });
         }
 
+        if (!packageData.manager) {
+            return res.status(400).json({
+                success: false,
+                message: "Package has no assigned manager",
+            });
+        }
+
         const guests = Number(guestCount);
         const date = new Date(eventDate);
 
-        if (!Number.isInteger(guests) || guests < packageData.minGuests) {
+        if (
+            !Number.isInteger(guests) ||
+            guests < packageData.minGuests
+        ) {
             return res.status(400).json({
                 success: false,
                 message: `Minimum guest count is ${packageData.minGuests}`,
@@ -68,8 +78,8 @@ export const createBooking = async (req, res) => {
         const totalAmount = guests * packageData.pricePerPerson;
 
         const booking = await Booking.create({
-            customer: req.user.id,
-            manager: packageData.manager,
+            customer: String(req.user.id),
+            manager: String(packageData.manager),
             package: packageData._id,
             eventType: eventType.trim(),
             eventDate: date,
@@ -97,7 +107,7 @@ export const createBooking = async (req, res) => {
             data: booking,
         });
     } catch (error) {
-        console.error("Create booking error:", error.message);
+        console.error("Create booking error:", error);
 
         return res.status(500).json({
             success: false,
@@ -110,7 +120,7 @@ export const createBooking = async (req, res) => {
 export const getMyBookings = async (req, res) => {
     try {
         const bookings = await Booking.find({
-            customer: req.user.id,
+            customer: String(req.user.id),
         })
             .populate("package", "name image")
             .sort({ createdAt: -1 });
@@ -121,7 +131,7 @@ export const getMyBookings = async (req, res) => {
             data: bookings,
         });
     } catch (error) {
-        console.error("Get customer bookings error:", error.message);
+        console.error("Get customer bookings error:", error);
 
         return res.status(500).json({
             success: false,
@@ -130,11 +140,13 @@ export const getMyBookings = async (req, res) => {
     }
 };
 
-// Manager: Get bookings assigned to the manager
+// Manager: Get bookings assigned to the logged-in manager
 export const getManagerBookings = async (req, res) => {
     try {
+        const managerId = String(req.user.id);
+
         const bookings = await Booking.find({
-            manager: req.user.id,
+            manager: managerId,
         })
             .populate("package", "name image")
             .sort({ createdAt: -1 });
@@ -145,7 +157,7 @@ export const getManagerBookings = async (req, res) => {
             data: bookings,
         });
     } catch (error) {
-        console.error("Get manager bookings error:", error.message);
+        console.error("Get manager bookings error:", error);
 
         return res.status(500).json({
             success: false,
@@ -167,7 +179,7 @@ export const getAllBookings = async (req, res) => {
             data: bookings,
         });
     } catch (error) {
-        console.error("Get all bookings error:", error.message);
+        console.error("Get all bookings error:", error);
 
         return res.status(500).json({
             success: false,
@@ -176,7 +188,7 @@ export const getAllBookings = async (req, res) => {
     }
 };
 
-// Customer or manager: Get a booking by ID with access control
+// Customer, manager or admin: Get booking details
 export const getBookingById = async (req, res) => {
     try {
         if (!mongoose.isValidObjectId(req.params.id)) {
@@ -196,8 +208,10 @@ export const getBookingById = async (req, res) => {
             });
         }
 
-        const isCustomer = booking.customer === req.user.id;
-        const isManager = booking.manager === req.user.id;
+        const userId = String(req.user.id);
+
+        const isCustomer = String(booking.customer) === userId;
+        const isManager = String(booking.manager) === userId;
         const isAdmin = req.user.role === "admin";
 
         if (!isCustomer && !isManager && !isAdmin) {
@@ -212,7 +226,7 @@ export const getBookingById = async (req, res) => {
             data: booking,
         });
     } catch (error) {
-        console.error("Get booking details error:", error.message);
+        console.error("Get booking details error:", error);
 
         return res.status(500).json({
             success: false,
@@ -250,7 +264,7 @@ export const updateBookingStatus = async (req, res) => {
 
         const booking = await Booking.findOne({
             _id: req.params.id,
-            manager: req.user.id,
+            manager: String(req.user.id),
         });
 
         if (!booking) {
@@ -285,7 +299,7 @@ export const updateBookingStatus = async (req, res) => {
             data: booking,
         });
     } catch (error) {
-        console.error("Update booking status error:", error.message);
+        console.error("Update booking status error:", error);
 
         return res.status(500).json({
             success: false,
@@ -306,7 +320,7 @@ export const cancelBooking = async (req, res) => {
 
         const booking = await Booking.findOne({
             _id: req.params.id,
-            customer: req.user.id,
+            customer: String(req.user.id),
         });
 
         if (!booking) {
@@ -332,7 +346,7 @@ export const cancelBooking = async (req, res) => {
             data: booking,
         });
     } catch (error) {
-        console.error("Cancel booking error:", error.message);
+        console.error("Cancel booking error:", error);
 
         return res.status(500).json({
             success: false,
