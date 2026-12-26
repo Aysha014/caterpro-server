@@ -9,6 +9,7 @@ import { authorizeRole } from "./middleware/authorizeRole.js";
 import categoryRoutes from "./routes/categoryRoutes.js";
 import packageRoutes from "./routes/packageRoutes.js";
 import bookingRoutes from "./routes/bookingRoutes.js";
+import paymentRoutes from "./routes/paymentRoutes.js";
 
 import connectDB from "./config/db.js";
 import { connectAuthDB } from "./config/mongoClient.js";
@@ -30,6 +31,7 @@ app.all("/api/auth/*splat", toNodeHandler(auth));
 
 // Parse JSON for the remaining API routes
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
 // Category routes
 app.use("/api/categories", categoryRoutes);
@@ -37,6 +39,7 @@ app.use("/api/categories", categoryRoutes);
 app.use("/api/categories", categoryRoutes);
 app.use("/api/packages", packageRoutes);
 app.use("/api/bookings", bookingRoutes);
+app.use("/api/payments", paymentRoutes);
 
 // Root route
 app.get("/", (req, res) => {

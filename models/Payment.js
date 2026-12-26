@@ -6,28 +6,29 @@ const paymentSchema = new mongoose.Schema(
     booking: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Booking",
-      required: [true, "Booking ID is required"],
+      required: true,
+      unique: true,
     },
 
     customer: {
       type: String,
-      required: [true, "Customer ID is required"],
+      required: true,
     },
 
     manager: {
       type: String,
-      required: [true, "Manager ID is required"],
+      required: true,
     },
 
     amount: {
       type: Number,
-      required: [true, "Payment amount is required"],
-      min: [0, "Payment amount cannot be negative"],
+      required: true,
+      min: 0,
     },
 
     transactionId: {
       type: String,
-      required: [true, "Transaction ID is required"],
+      required: true,
       unique: true,
       trim: true,
     },
@@ -57,15 +58,6 @@ const paymentSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  }
-);
-
-// Only one successful payment per booking.
-paymentSchema.index(
-  { booking: 1 },
-  {
-    unique: true,
-    partialFilterExpression: { status: "Paid" },
   }
 );
 
