@@ -1,11 +1,12 @@
 
 import { db } from "../config/mongoClient.js";
+import { ObjectId } from "mongodb";
 
 // Get the logged-in customer's profile
 export const getMyProfile = async (req, res) => {
   try {
     const user = await db.collection("users").findOne(
-      { _id: req.user.id },
+      { _id: new ObjectId(req.user.id) },
       {
         projection: {
           name: 1,
@@ -91,7 +92,7 @@ export const updateMyProfile = async (req, res) => {
     }
 
     const result = await db.collection("users").updateOne(
-      { _id: req.user.id },
+      { _id: new ObjectId(req.user.id) },
       {
         $set: {
           name: name.trim(),
@@ -109,7 +110,7 @@ export const updateMyProfile = async (req, res) => {
     }
 
     const updatedUser = await db.collection("users").findOne(
-      { _id: req.user.id },
+      { _id: new ObjectId(req.user.id) },
       {
         projection: {
           name: 1,

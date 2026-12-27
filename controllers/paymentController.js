@@ -169,6 +169,7 @@ export const initiatePayment = async (req, res) => {
 };
 
 // Validate a transaction directly with SSLCommerz.
+
 const validateTransaction = async (payload) => {
   const storeId = process.env.SSLCOMMERZ_STORE_ID;
   const storePassword = process.env.SSLCOMMERZ_STORE_PASSWORD;
@@ -176,6 +177,12 @@ const validateTransaction = async (payload) => {
   if (!storeId || !storePassword || !payload.val_id || !payload.tran_id) {
     return false;
   }
+
+  const payment = await Payment.findOne({
+    transactionId: payload.tran_id,
+  });
+
+  if (!payment) return false;
 
   const validationUrl = new URL(
     `${getGatewayBaseUrl()}/validator/api/validationserverAPI.php`
@@ -187,24 +194,33 @@ const validateTransaction = async (payload) => {
   validationUrl.searchParams.set("format", "json");
 
   const response = await fetch(validationUrl);
+
   if (!response.ok) return false;
 
   const result = await response.json();
-  const payment = await Payment.findOne({
-    transactionId: payload.tran_id,
-  });
-
-  if (!payment || payment.status === "Paid") return false;
 
   const validStatus = ["VALID", "VALIDATED"].includes(result.status);
 
   const validTransaction =
     result.tran_id === payment.transactionId &&
-    Number(result.amount) === Number(payment.amount) &&
+    Number(result.amount).toFixed(2) === Number(payment.amount).toFixed(2) &&
     result.currency === "BDT" &&
-    Number(result.risk_level || 0) === 0;
+    result.currency_type === "BDT" &&
+    String(result.value_a) === String(payment.booking) &&
+    Number(result.risk_level) === 0;
 
-  if (!validStatus || !validTransaction) return false;
+  if (!validStatus || !validTransaction) {
+    return false;
+  }
+
+  // Allow repeated callbacks for the same verified transaction.
+  if (payment.status === "Paid") {
+    return payment.gatewayResponse?.val_id === result.val_id;
+  }
+
+  if (payment.status !== "Pending") {
+    return false;
+  }
 
   payment.status = "Paid";
   payment.paidAt = new Date();
@@ -213,12 +229,16 @@ const validateTransaction = async (payload) => {
     bank_tran_id: result.bank_tran_id,
     card_type: result.card_type,
     currency: result.currency,
+    currency_type: result.currency_type,
     validated_status: result.status,
+    risk_level: result.risk_level,
   };
 
   await payment.save();
+
   return true;
 };
+
 
 // SSLCommerz success callback.
 export const paymentSuccess = async (req, res) => {
