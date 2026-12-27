@@ -143,12 +143,16 @@ export const getMyBookings = async (req, res) => {
 // Manager: Get bookings assigned to the logged-in manager
 export const getManagerBookings = async (req, res) => {
     try {
-        const managerId = String(req.user.id);
+        console.log("LOGGED-IN MANAGER ID:", req.user.id);
+
+        const managerIds = await Booking.distinct("manager");
+
+        console.log("MANAGER IDS ON BOOKINGS:", managerIds);
 
         const bookings = await Booking.find({
-            manager: managerId,
+            manager: String(req.user.id),
         })
-            .populate("package", "name image")
+            .populate("package", "name image pricePerPerson")
             .sort({ createdAt: -1 });
 
         return res.status(200).json({
@@ -161,7 +165,7 @@ export const getManagerBookings = async (req, res) => {
 
         return res.status(500).json({
             success: false,
-            message: "Failed to retrieve manager bookings",
+            message: "Failed to fetch manager bookings",
         });
     }
 };

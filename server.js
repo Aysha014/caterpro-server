@@ -11,6 +11,7 @@ import packageRoutes from "./routes/packageRoutes.js";
 import bookingRoutes from "./routes/bookingRoutes.js";
 import paymentRoutes from "./routes/paymentRoutes.js";
 import aiRoutes from "./routes/aiRoutes.js";
+import profileRoutes from "./routes/profileRoutes.js";
 
 import connectDB from "./config/db.js";
 import { connectAuthDB } from "./config/mongoClient.js";
@@ -45,7 +46,7 @@ app.use("/api/packages", packageRoutes);
 app.use("/api/bookings", bookingRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/ai", aiRoutes);
-
+app.use("/api/profile", profileRoutes);
 // Root route
 app.get("/", (req, res) => {
   res.send("CaterPro API is running!");

@@ -19,7 +19,6 @@ const router = express.Router();
 
 // Public routes
 router.get("/", getPackages);
-router.get("/:id", getPackageById);
 
 // Manager routes
 router.get(
@@ -34,6 +33,21 @@ router.post(
   verifyToken,
   authorizeRole("manager"),
   createPackage
+);
+
+// Admin routes
+router.get(
+  "/admin/all",
+  verifyToken,
+  authorizeRole("admin"),
+  getAllPackages
+);
+
+router.patch(
+  "/:id/visibility",
+  verifyToken,
+  authorizeRole("admin"),
+  updatePackageVisibility
 );
 
 // Manager and admin routes
@@ -51,19 +65,7 @@ router.delete(
   deletePackage
 );
 
-// Admin routes
-router.get(
-  "/admin/all",
-  verifyToken,
-  authorizeRole("admin"),
-  getAllPackages
-);
-
-router.patch(
-  "/:id/visibility",
-  verifyToken,
-  authorizeRole("admin"),
-  updatePackageVisibility
-);
+// Keep dynamic ID route last
+router.get("/:id", getPackageById);
 
 export default router;
