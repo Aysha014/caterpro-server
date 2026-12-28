@@ -1,3 +1,4 @@
+
 import "dotenv/config";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
@@ -11,9 +12,9 @@ export const auth = betterAuth({
   secret: process.env.BETTER_AUTH_SECRET,
 
   trustedOrigins: [
-  "http://localhost:3000",
-  "https://caterpro-client-beige.vercel.app",
-],
+    "http://localhost:3000",
+    "https://caterpro-client-beige.vercel.app",
+  ],
 
   database: mongodbAdapter(db, {
     client,
@@ -58,6 +59,11 @@ export const auth = betterAuth({
       },
 
       businessImage: {
+        type: "string",
+        required: false,
+      },
+
+      businessPhone: {
         type: "string",
         required: false,
       },

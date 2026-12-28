@@ -2,6 +2,8 @@
 import { randomUUID } from "crypto";
 import Payment from "../models/Payment.js";
 import Booking from "../models/Booking.js";
+import { db } from "../config/mongoClient.js";
+import { ObjectId } from "mongodb";
 
 const getGatewayBaseUrl = () =>
   process.env.SSLCOMMERZ_IS_LIVE === "true"
@@ -49,11 +51,11 @@ export const initiatePayment = async (req, res) => {
     }
 
     if (booking.status !== "Completed") {
-      return res.status(400).json({
-        success: false,
-        message: "Payment is available only after service completion.",
-      });
-    }
+  return res.status(400).json({
+    success: false,
+    message: "Payment is available only after service completion.",
+  });
+}
 
     const amount = Number(booking.totalAmount);
 
@@ -337,21 +339,72 @@ export const getMyPayments = async (req, res) => {
 };
 
 // Manager payment history.
+
 export const getManagerPayments = async (req, res) => {
   try {
-    const payments = await Payment.find({ manager: req.user.id })
-      .populate("booking", "eventType eventDate status guestCount totalAmount")
+    const payments = await Payment.find({
+      manager: String(req.user.id),
+    })
+      .populate(
+        "booking",
+        "eventType eventDate status guestCount totalAmount packageSnapshot"
+      )
       .sort({ createdAt: -1 });
+
+    const customerIds = [
+      ...new Set(payments.map((payment) => payment.customer)),
+    ].filter((id) => ObjectId.isValid(id));
+
+    const customers = customerIds.length
+      ? await db.collection("users").find(
+          {
+            _id: {
+              $in: customerIds.map((id) => new ObjectId(id)),
+            },
+          },
+          {
+            projection: {
+              name: 1,
+              email: 1,
+              phone: 1,
+            },
+          }
+        ).toArray()
+      : [];
+
+    const customerMap = new Map(
+      customers.map((customer) => [
+        customer._id.toString(),
+        customer,
+      ])
+    );
+
+    const enrichedPayments = payments.map((payment) => {
+      const customer = customerMap.get(payment.customer);
+
+      return {
+        ...payment.toObject(),
+        customerName: customer?.name || "Customer",
+        customerEmail: customer?.email || "",
+        customerPhone: customer?.phone || "",
+      };
+    });
 
     return res.status(200).json({
       success: true,
-      count: payments.length,
-      data: payments,
+      count: enrichedPayments.length,
+      data: enrichedPayments,
     });
   } catch (error) {
-    return res.status(500).json({ success: false, message: "Unable to fetch payments." });
+    console.error("Get manager payments error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to fetch payments.",
+    });
   }
 };
+
 
 // Admin payment history.
 export const getAllPayments = async (req, res) => {

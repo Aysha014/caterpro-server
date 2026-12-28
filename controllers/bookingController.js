@@ -3,6 +3,8 @@ import mongoose from "mongoose";
 
 import Booking from "../models/Booking.js";
 import Package from "../models/Package.js";
+import { db } from "../config/mongoClient.js";
+import { ObjectId } from "mongodb";
 
 // Customer: Create a booking
 export const createBooking = async (req, res) => {
@@ -141,34 +143,77 @@ export const getMyBookings = async (req, res) => {
 };
 
 // Manager: Get bookings assigned to the logged-in manager
+
 export const getManagerBookings = async (req, res) => {
-    try {
-        console.log("LOGGED-IN MANAGER ID:", req.user.id);
+  try {
+    const bookings = await Booking.find({
+      manager: String(req.user.id),
+    })
+      .populate(
+        "package",
+        "name image pricePerPerson minGuests menuItems category"
+      )
+      .sort({ createdAt: -1 });
 
-        const managerIds = await Booking.distinct("manager");
+    // Retrieve customer details from Better Auth users collection.
+    const customerIds = [
+      ...new Set(bookings.map((booking) => booking.customer)),
+    ].filter((id) => ObjectId.isValid(id));
 
-        console.log("MANAGER IDS ON BOOKINGS:", managerIds);
+    const customers = customerIds.length
+      ? await db.collection("users").find(
+          {
+            _id: {
+              $in: customerIds.map((id) => new ObjectId(id)),
+            },
+          },
+          {
+            projection: {
+              name: 1,
+              email: 1,
+              phone: 1,
+            },
+          }
+        ).toArray()
+      : [];
 
-        const bookings = await Booking.find({
-            manager: String(req.user.id),
-        })
-            .populate("package", "name image pricePerPerson")
-            .sort({ createdAt: -1 });
+    const customerMap = new Map(
+      customers.map((customer) => [
+        customer._id.toString(),
+        customer,
+      ])
+    );
 
-        return res.status(200).json({
-            success: true,
-            count: bookings.length,
-            data: bookings,
-        });
-    } catch (error) {
-        console.error("Get manager bookings error:", error);
+    const enrichedBookings = bookings.map((booking) => {
+      const customer = customerMap.get(booking.customer);
 
-        return res.status(500).json({
-            success: false,
-            message: "Failed to fetch manager bookings",
-        });
-    }
+      return {
+        ...booking.toObject(),
+
+        customerName: customer?.name || "Customer",
+        customerEmail: customer?.email || "",
+        customerPhone: customer?.phone || "",
+
+        // Preserve the original package details at booking time.
+        packageSnapshot: booking.packageSnapshot,
+      };
+    });
+
+    return res.status(200).json({
+      success: true,
+      count: enrichedBookings.length,
+      data: enrichedBookings,
+    });
+  } catch (error) {
+    console.error("Get manager bookings error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch manager bookings",
+    });
+  }
 };
+
 
 // Admin: Get all bookings
 export const getAllBookings = async (req, res) => {

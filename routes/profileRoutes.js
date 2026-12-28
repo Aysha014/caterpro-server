@@ -10,13 +10,16 @@ import {
 
 const router = express.Router();
 
-// All profile routes require customer authentication
-router.use(verifyToken, authorizeRole("customer"));
+// Customer and manager profile access
+router.use(
+  verifyToken,
+  authorizeRole("customer", "manager")
+);
 
-// Get logged-in customer's profile
+// Get logged-in user's profile
 router.get("/me", getMyProfile);
 
-// Update logged-in customer's profile
+// Update logged-in user's profile
 router.patch("/me", updateMyProfile);
 
 export default router;

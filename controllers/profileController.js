@@ -2,26 +2,33 @@
 import { db } from "../config/mongoClient.js";
 import { ObjectId } from "mongodb";
 
-// Get the logged-in customer's profile
+const getUserId = (req) => new ObjectId(req.user.id);
+
+const profileFields = {
+  name: 1,
+  email: 1,
+  phone: 1,
+  role: 1,
+  createdAt: 1,
+  businessName: 1,
+  businessDescription: 1,
+  businessAddress: 1,
+  businessImage: 1,
+  businessPhone: 1,
+};
+
+// Get the logged-in customer's or manager's profile
 export const getMyProfile = async (req, res) => {
   try {
     const user = await db.collection("users").findOne(
-      { _id: new ObjectId(req.user.id) },
-      {
-        projection: {
-          name: 1,
-          email: 1,
-          phone: 1,
-          role: 1,
-          createdAt: 1,
-        },
-      }
+      { _id: getUserId(req) },
+      { projection: profileFields }
     );
 
     if (!user) {
       return res.status(404).json({
         success: false,
-        message: "Customer profile not found.",
+        message: "Profile not found.",
       });
     }
 
@@ -34,19 +41,25 @@ export const getMyProfile = async (req, res) => {
         phone: user.phone || "",
         role: user.role,
         createdAt: user.createdAt,
+
+        businessName: user.businessName || "",
+        businessDescription: user.businessDescription || "",
+        businessAddress: user.businessAddress || "",
+        businessImage: user.businessImage || "",
+        businessPhone: user.businessPhone || "",
       },
     });
   } catch (error) {
-    console.error("Get customer profile error:", error);
+    console.error("Get profile error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Unable to load customer profile.",
+      message: "Unable to load profile.",
     });
   }
 };
 
-// Update the logged-in customer's profile
+// Update the logged-in customer's or manager's profile
 export const updateMyProfile = async (req, res) => {
   try {
     const { name, phone } = req.body;
@@ -65,14 +78,14 @@ export const updateMyProfile = async (req, res) => {
       });
     }
 
+    const cleanPhone = phone === undefined ? "" : phone.trim();
+
     if (phone !== undefined && typeof phone !== "string") {
       return res.status(400).json({
         success: false,
         message: "Phone number must be text.",
       });
     }
-
-    const cleanPhone = (phone || "").trim();
 
     if (cleanPhone.length > 20) {
       return res.status(400).json({
@@ -81,45 +94,77 @@ export const updateMyProfile = async (req, res) => {
       });
     }
 
-    if (
-      cleanPhone &&
-      !/^[+0-9()\-\s]+$/.test(cleanPhone)
-    ) {
+    if (cleanPhone && !/^[+0-9()\-\s]+$/.test(cleanPhone)) {
       return res.status(400).json({
         success: false,
         message: "Please enter a valid phone number.",
       });
     }
 
-    const result = await db.collection("users").updateOne(
-      { _id: new ObjectId(req.user.id) },
-      {
-        $set: {
-          name: name.trim(),
-          phone: cleanPhone,
-          updatedAt: new Date(),
-        },
+    const updateData = {
+      name: name.trim(),
+      phone: cleanPhone,
+      updatedAt: new Date(),
+    };
+
+    // Managers can also update their business information.
+    if (req.user.role === "manager") {
+      const businessFields = [
+        "businessName",
+        "businessDescription",
+        "businessAddress",
+        "businessImage",
+        "businessPhone",
+      ];
+
+      for (const field of businessFields) {
+        if (req.body[field] !== undefined) {
+          if (typeof req.body[field] !== "string") {
+            return res.status(400).json({
+              success: false,
+              message: `${field} must be text.`,
+            });
+          }
+
+          const value = req.body[field].trim();
+
+          if (value.length > 2000) {
+            return res.status(400).json({
+              success: false,
+              message: `${field} cannot exceed 2000 characters.`,
+            });
+          }
+
+          updateData[field] = value;
+        }
       }
+
+      if (
+        updateData.businessPhone &&
+        !/^[+0-9()\-\s]+$/.test(updateData.businessPhone)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Please enter a valid business phone number.",
+        });
+      }
+    }
+
+    const result = await db.collection("users").updateOne(
+      { _id: getUserId(req) },
+      { $set: updateData }
     );
 
     if (result.matchedCount === 0) {
       return res.status(404).json({
         success: false,
-        message: "Customer profile not found.",
+        message: "Profile not found.",
       });
     }
 
     const updatedUser = await db.collection("users").findOne(
-      { _id: new ObjectId(req.user.id) },
-      {
-        projection: {
-          name: 1,
-          email: 1,
-          phone: 1,
-          role: 1,
-          createdAt: 1,
-        },
-      }
+      { _id: getUserId(req) },
+      { projection: profileFields }
     );
 
     return res.status(200).json({
@@ -132,14 +177,20 @@ export const updateMyProfile = async (req, res) => {
         phone: updatedUser.phone || "",
         role: updatedUser.role,
         createdAt: updatedUser.createdAt,
+
+        businessName: updatedUser.businessName || "",
+        businessDescription: updatedUser.businessDescription || "",
+        businessAddress: updatedUser.businessAddress || "",
+        businessImage: updatedUser.businessImage || "",
+        businessPhone: updatedUser.businessPhone || "",
       },
     });
   } catch (error) {
-    console.error("Update customer profile error:", error);
+    console.error("Update profile error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Unable to update customer profile.",
+      message: "Unable to update profile.",
     });
   }
 };
