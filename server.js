@@ -12,6 +12,7 @@ import paymentRoutes from "./routes/paymentRoutes.js";
 import aiRoutes from "./routes/aiRoutes.js";
 import profileRoutes from "./routes/profileRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
+import managerApplicationRoutes from "./routes/managerApplicationRoutes.js";
 
 import connectDB from "./config/db.js";
 import { connectAuthDB } from "./config/mongoClient.js";
@@ -47,6 +48,7 @@ app.use("/api/payments", paymentRoutes);
 app.use("/api/ai", aiRoutes);
 app.use("/api/profile", profileRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/manager-applications", managerApplicationRoutes);
 
 // Root route
 app.get("/", (req, res) => {

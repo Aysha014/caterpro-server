@@ -3,6 +3,7 @@ import express from "express";
 
 import {
   getCategories,
+  getAllCategories,
   createCategory,
   updateCategory,
   deleteCategory,
@@ -15,6 +16,13 @@ const router = express.Router();
 
 // Public: Get all active categories
 router.get("/", getCategories);
+// Admin only: Get all categories, including inactive ones
+router.get(
+  "/admin/all",
+  verifyToken,
+  authorizeRole("admin"),
+  getAllCategories
+);
 
 // Admin only: Create category
 router.post("/", verifyToken, authorizeRole("admin"), createCategory);
