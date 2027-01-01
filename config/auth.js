@@ -16,6 +16,17 @@ export const auth = betterAuth({
     "https://caterpro-client-beige.vercel.app",
   ],
 
+  advanced: {
+    cookies: {
+      session_token: {
+        attributes: {
+          sameSite: "none",
+          secure: true,
+        },
+      },
+    },
+  },
+
   database: mongodbAdapter(db, {
     client,
   }),
